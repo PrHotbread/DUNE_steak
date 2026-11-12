@@ -17,6 +17,7 @@ from settings import filesIO
 
 from physics import materials
 
+
 print("\nField Calculation by iterative method !\n")
 
 
@@ -56,8 +57,11 @@ builder_2D = build_field.PotentialField(plane, plane_shifted, w['nx_2D'], g['ny'
                                w['idx_shield_2D'], w['idx_ind1_2D'], w['idx_ind2_2D'], w['idx_coll_2D'], g['idx_drift'], g['idx_ground'],
                                materials.LiquidArgon.dielectric_permitivity, materials.FR4.dielectric_permitivity, materials.Copper.dielectric_permitivity)
 
-weighting_potential_2D, diel_2D, boundary_2D = builder_2D.set_weighting_2D(w['n_strip_2D'], g['step'], g['shift'], args.view)
 
+
+
+weighting_potential_2D, diel_2D, boundary_2D = builder_2D.set_weighting_2D(w['n_strip_2D'], g['step'], g['shift'], args.view)
+plot.plot_weighting(weighting_potential, args.namefile, view)
 
 print("Weighting_2D shape = ", weighting_potential_2D.shape)
 print("Diel_2D shape = ", diel_2D.shape)
@@ -119,4 +123,3 @@ f_io.save_field(weighting_potential_3D, E[0], E[1], E[2], namefile = args.namefi
 #save_field(weighting_potential, Ex, Ey, Ez, g['path'], "weighting", args.namefile, args.view)
 
 #plot.plot_weighting(weighting_potential, args.namefile, view)
- 

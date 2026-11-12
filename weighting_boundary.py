@@ -120,4 +120,3 @@ f_io.save_field(weighting_potential_3D, E[0], E[1], E[2], namefile = args.namefi
 #save_field(weighting_potential, Ex, Ey, Ez, g['path'], "weighting", args.namefile, args.view)
 
 #plot.plot_weighting(weighting_potential, args.namefile, view)
- 
