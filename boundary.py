@@ -1,9 +1,8 @@
 import numpy as np
-from settings import geometry as geo
 
 def set_drift_boundary(f, p, p_shifted, idx_s, idx_i1, idx_i2, idx_c):
     # Define boundary condition mask
-    boundary = np.ones(f.shape, dtype=np.float32)
+    boundary = np.ones(f.shape)#, dtype=np.int64)
     boundary[:,:,0] = 2
     boundary[:,:,-1] = 3
     boundary[:,0,:] = 4
@@ -26,7 +25,7 @@ def set_weighting_boundary(p, p_shifted, idx_s, idx_i1, idx_i2, idx_c, nx, ny, n
     
     boundary = np.ones((  nx,
                     ny,
-                    nz), dtype = np.float32)
+                    nz))#, dtype = np.int64)
 
     # Apply boundary mask to electrodes
     boundary[idx_s] *= p

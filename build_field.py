@@ -7,7 +7,7 @@ from boundary import set_drift_boundary
 from boundary import set_weighting_boundary
 
 from physics.dielec import dielectric_tensor
-from settings import geometry as geo
+
 
 class PotentialField:
     def __init__(self, p:np.ndarray, p_shifted:np.ndarray, 
@@ -55,9 +55,9 @@ class PotentialField:
         return f, d, b
 
 
-    def set_weighting(self, n_strip:int, step:float, hole_shifted:float, view:str):
+    def set_weighting(self, n_strip:int, step:float, hole_shifted:float, view:str, shaper):
 
-        shaper = geo.FieldShaper(n_strip)
+        #shaper = build_geom.FieldShaper(n_strip)
         self.weighting_ic = WeightingInitialCondition(
             self.p, self.p_shifted, 
             self.idx_s, self.idx_i1, self.idx_i2, self.idx_c, 
@@ -78,13 +78,13 @@ class PotentialField:
 
         return f, d, b
     
-    def set_weighting_2D(self, n_strip:int, step:float, hole_shifted:float, view:str):
-        f, d, b = self.set_weighting(n_strip, step, hole_shifted, view)
+    def set_weighting_2D(self, n_strip:int, step:float, hole_shifted:float, view:str, shaper):
+        f, d, b = self.set_weighting(n_strip, step, hole_shifted, view, shaper)
         return f[:,:,-1], d[:,:,-1], b[:,:,-1]
 
 
-    def set_weighting_3D(self, n_strip:int, step:float, hole_shifted:float, view:str, f_2D:np.ndarray):
-        f_3D, d_3D, b_3D = self.set_weighting(n_strip, step, hole_shifted, view)
+    def set_weighting_3D(self, n_strip:int, step:float, hole_shifted:float, view:str, f_2D:np.ndarray, shaper):
+        f_3D, d_3D, b_3D = self.set_weighting(n_strip, step, hole_shifted, view, shaper)
         return self.weighting_ic.lift_2D_to_3D(f_2D, f_3D), d_3D, b_3D
 
     def extract_boundary_planes(self, f_3D:np.ndarray):

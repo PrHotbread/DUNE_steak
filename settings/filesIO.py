@@ -22,7 +22,7 @@ class FieldIO:
         path = os.path.join(self.base_path, "weighting", view)
         self._check_path(path)
         return path
-
+    
     def save_field(
         self,
         field,

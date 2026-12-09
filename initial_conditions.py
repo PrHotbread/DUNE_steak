@@ -117,7 +117,7 @@ class WeightingInitialCondition:
         else:
             raise ValueError(f"Unknown view: {view}")
         
-    def readout_strip(self, field, view_idx, strip_shifted=False):
+    def readout_strip(self, field, plane, view_idx, strip_shifted=False):
         """
         Parameters
         ----------
@@ -158,10 +158,7 @@ class WeightingInitialCondition:
             lmaxStrip += idx_shift
 
         strip_mask = np.zeros_like(pcb_mask)
-        strip_mask[lminStrip:lmaxStrip + 1, :][
-            pcb_mask[lminStrip:lmaxStrip + 1, :] == 0
-        ] = 1
-
+        strip_mask[lminStrip:lmaxStrip, :] = (1 - plane[lminStrip:lmaxStrip, :])
         return strip_mask
     
     def lift_2D_to_3D(self, f_2D: np.ndarray, f_3D: np.ndarray):
@@ -201,16 +198,17 @@ class WeightingInitialCondition:
         field = np.zeros((  self.nx,
                             self.ny,
                             self.nz), dtype = np.float32)
-        field[self.idx_s] = self.plane
-        field[self.idx_i1] = self.plane_shifted
-        field[self.idx_i2] = self.plane
-        field[self.idx_c] = self.plane
+        plane = self.shaper.extend_plane(self.plane, axis=0)
+        #field[self.idx_s] = self.plane
+        #field[self.idx_i1] = self.plane_shifted
+        #field[self.idx_i2] = self.plane
+        #field[self.idx_c] = self.plane
 
         field = self.shaper.extend_volume(field, axis=1)
 
         view_idx = self._set_view(self.view)
-
-        strip_mask = self.readout_strip(field, view_idx)
+        print("shape plane = ", plane.shape)
+        strip_mask = self.readout_strip(field, plane, view_idx)
         field[view_idx] += strip_mask
 
         return field

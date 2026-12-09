@@ -1,5 +1,5 @@
 import numpy as np
-
+from geometry import plotting_geom as plot_geom
 
 class DetectorGeometry:
     """
@@ -24,12 +24,10 @@ class DetectorGeometry:
         size = mesh.shape
         for iy in range(size[0]):
             for iz in range(size[1]):
-                if np.power(iz * self.step - z, 2) + np.power(iy * self.step - y, 2) < np.power(r,2):
+                if np.power(iz * self.step - z, 2) + np.power(iy * self.step - y, 2) <= np.power(r+self.step,2):
                     mesh[iy,iz] = 1
         return mesh
 
-        return mesh
-    
     def empty_plane(self):
         return np.zeros((self.ny, self.nz))
 
@@ -37,8 +35,13 @@ class DetectorGeometry:
         return self.out_circle(mesh, z, y, r)
 
     def plot(self, mesh, title="Geometry"):
-        plot_2d_nodes(mesh, self.step, title)
+        plot_geom.plot_2d_nodes(mesh, self.step, title)
 
+    def plot_2d_field(self, field, title="Field"):
+        plot_geom.plot_2d_field(field, self.step, title)
+
+    def plot_2d_field_nodes(self, field, title="Field"):
+        plot_geom.plot_2d_field_nodes(field, self.step, title)
 
 class PCB(DetectorGeometry):
     """
@@ -114,13 +117,11 @@ class FieldShaper:
 
         return np.concatenate((array, mirrored), axis=axis)
 
-
     def extend_volume(self, field: np.ndarray, axis: int):
         """
         Extend a 3D field potential along a given axis
         using mirror symmetry and periodic repetition.
         """
-
         if field.ndim != 3:
             raise ValueError("extend_volume expects a 3D array")
 
@@ -139,78 +140,25 @@ class FieldShaper:
         Extend a 2D field potential using mirror symmetry
         and periodic tiling.
         """
-
         if field.ndim != 2:
             raise ValueError("extend_plane expects a 2D array")
+        
 
         # Build a symmetric unit
-        unit = self._mirror_and_concat(field, axis)
+        strip = self._mirror_and_concat(field, axis)
 
         # Duplicate once (hex / periodic pattern)
-        extended = np.concatenate((unit, unit), axis=axis)
-
+        extended = strip
+        for _ in range(self.n_strip - 1):
+            extended = np.concatenate((extended, strip), axis=axis)
+        
         return extended
 
 
 
 
-def plot_2d_nodes(plane, step, title="2D Geometry (nodes)", s=10):
-    import matplotlib.pyplot as plt
-    """
-    Plot a 2D geometry where each mesh node is displayed as a point.
 
-    Parameters
-    ----------
-    plane : ndarray (ny, nz)
-        2D geometry array
-    step : float
-        Spatial resolution
-    title : str
-        Plot title
-    s : float
-        Marker size
-    """
-
-    ny, nz = plane.shape
-
-    # Physical coordinates of the nodes
-    Y, Z = np.meshgrid(
-        np.arange(ny) * step,
-        np.arange(nz) * step,
-        indexing="ij"
-    )
-
-    plt.figure(figsize=(5, 5))
-
-    # Plot empty nodes
-    mask_empty = plane == np.min(plane)
-    plt.scatter(
-        Y[mask_empty],
-        Z[mask_empty],
-        s=s,
-        c="orange",
-        marker=".",
-        label="Material"
-    )
-
-    # Plot hole nodes
-    mask_hole = plane == np.max(plane)
-    plt.scatter(
-        Y[mask_hole],
-        Z[mask_hole],
-        s=s,
-        c="royalblue",
-        marker=".",
-        label="Hole"
-    )
-
-    plt.xlabel("z [mm]")
-    plt.ylabel("y [mm]")
-    plt.title(title)
-    plt.axis("equal")
-    plt.legend(markerscale=2)
-    plt.tight_layout()
-    plt.show()
+    
 
 """
 import parameters
