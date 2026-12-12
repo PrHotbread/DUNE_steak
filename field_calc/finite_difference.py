@@ -20,7 +20,7 @@ import numba as nb
 
 """ Allow to compilate the part of the code """
 @nb.njit(boundscheck=True)
-def fdm_drift(F1, B, *args):
+def fdm_drift(F1, F2, B, *args):
     """
     Finite difference solver for drift potential (Laplace equation).
 
@@ -28,7 +28,7 @@ def fdm_drift(F1, B, *args):
     - Neumann boundary conditions on edges and corners
     - Dirichlet conditions enforced via mask B
     """
-    F2 = F1.copy()
+    #F2 = F1.copy()
     for i in range(1, F1.shape[0]-1): # Dirichlet conditions - let field[0] = a; field[-1] = b
         for j in range(F1.shape[1]):
             for k in range(F1.shape[2]):
@@ -39,16 +39,22 @@ def fdm_drift(F1, B, *args):
                 elif B[i,j,k] == 1:
                     F2[i,j,k] = (F1[i+1,j,k] + F1[i,j+1,k] + F1[i,j,k+1] +  F1[i-1,j,k] +  F1[i,j-1,k] + F1[i,j,k-1])/6
                     """ edges reflected boundary conditions  - Newman conditions dE/dn = 0"""
-                elif B[i,j,k] == 2:
-                    F2[i,j,k] = (F1[i+1,j,0] + F1[i-1,j,0] + F1[i,j+1,0] + F1[i,j-1,0] + 2 * F1[i,j, 1])/6
+                elif B[i,j,k] == 2: #k = 0
+                    F2[i,j,k] = (F1[i+1,j,k] + F1[i-1,j,k] 
+                                 + F1[i,j+1,k] + F1[i,j-1,k] 
+                                 + 2 * F1[i, j, 1])/6
                     
-                elif B[i,j,k] == 3:
-                    F2[i,j,k] = (F1[i+1,j,-1] + F1[i,j+1,-1] + 2 * F1[i,j,-2] +  F1[i-1,j,-1] + F1[i,j-1,-1]) /6
+                elif B[i,j,k] == 3: #k=-1
+                    F2[i,j,k] = (F1[i+1,j,k]+  F1[i-1,j,k]
+                                + F1[i,j+1,k] +  F1[i,j-1,k]
+                                + 2 * F1[i,j,k-1] ) /6
                     
-                elif B[i,j,k] == 4:
-                    F2[i,j,k] = (F1[i+1,0,k] + F1[i-1,0,k] + F1[i,1,k] + F1[i,-2,-k-1] +   F1[i,0,k+1] + F1[i,0,k-1] )/6
+                elif B[i,j,k] == 4: #j = 0
+                    F2[i,j,k] = (F1[i+1,j,k] + F1[i-1,j,k] 
+                                + F1[i,j+1,k] + F1[i,j-1,-k-1] 
+                                +  F1[i,j,k+1] + F1[i,j,k-1] )/6
                     
-                elif B[i,j,k] == 5:
+                elif B[i,j,k] == 5: #j = -1
                     F2[i,j,k] = (F1[i+1,-1,k] + F1[i-1,-1,k] + F1[i,-2,k] + F1[i,1,-k-1] +  F1[i,-1, k+1]  + F1[i,-1,k-1] )/6
                     
                     """ corners reflected boundary conditions - Newman conditions dE/dn = 0"""
@@ -56,7 +62,7 @@ def fdm_drift(F1, B, *args):
                     F2[i,j,k] = (F1[i+1, 0, 0] + F1[i, 1, 0] + F1[i,-1,-2] + F1[i, 0, 1] +  F1[i,-2,-1] +  F1[i-1, 0, 0])/6
                     
                 elif B[i,j,k] == 7:
-                    F2[i, j, k] = ( F1[i+1, 0, -1] + F1[i, 1, -1] + F1[i,-1,1] + F1[i, 0, -2] +  F1[i,-2,0] +  F1[i-1, -2,0])/6
+                    F2[i, j, k] = ( F1[i+1, 0, -1] + F1[i, 1, -1] + F1[i,-1,1] + F1[i, 0, -2] +  F1[i,-2,0] +  F1[i-1, 0, -1])/6
                     
                 elif B[i,j,k] == 8:
                     F2[i, j, k] = (F1[i+1, -1, 0] +  F1[i, -2, 0] + F1[i,0,-2] + F1[i, -1, 1] +  F1[i, 1,-1] +  F1[i-1, -1, 0])/6
@@ -64,6 +70,106 @@ def fdm_drift(F1, B, *args):
                 elif B[i,j,k] == 9:
                     F2[i, j, k] = (F1[i+1, -1, -1] + F1[i, -2, -1] + F1[i,0,1] + F1[i, -1, -2] +  F1[i,1,0] +  F1[i-1, -1, -1])/6
     return  F2
+
+
+
+
+@nb.njit(boundscheck=True)
+def fdm_drift_SOR(F, B, D, omega, *args):
+
+    delta_max = 0.0
+    residual_max = 0.0
+    for i in range(1, F.shape[0] - 1):
+        for j in range(F.shape[1]):
+            for k in range(F.shape[2]):
+                old_value = F[i, j, k]
+            # Cellules équipotentielles : on ne touche pas
+                if B[i, j, k] == 0:
+                    continue
+
+                elif B[i, j, k] == 1: 
+                    v_jacobi = (
+                    F[i+1, j, k] +
+                    F[i-1, j, k] +
+                    F[i, j+1, k] +
+                    F[i, j-1, k] +
+                    F[i, j, k+1] +
+                    F[i, j, k-1]
+                    ) / 6.0
+
+                elif B[i,j,k] == 2: #k = 0 
+                    v_jacobi = (F[i+1,j,k] + F[i-1,j,k] + F[i,j+1,k] + F[i,j-1,k] + 2 * F[i,j, k+1])/6
+                    
+                elif B[i,j,k] == 3: #k = -1
+                    v_jacobi = (F[i+1,j,-1] + F[i-1,j,-1] +
+                                F[i, j+1,-1] + F[i, j-1,-1] + 
+                                2 * F[i,j,k-1])/6
+                            
+                elif B[i,j,k] == 4: #j = 0
+                    v_jacobi = (F[i+1,j,k] + F[i-1,j,k] 
+                                + F[i,j+1,k] + F[i,j-1,-k-1] 
+                                + F[i,j,k+1] + F[i,j,k-1] )/6
+                    
+                elif B[i,j,k] == 5:
+                    v_jacobi = (F[i+1,-1,k] + F[i-1,-1,k] + 
+                                2 * F[i,j-1,k] 
+                                +  F[i,-1, k+1]  + F[i,-1,k-1] )/6
+
+                elif B[i,j,k] == 6:
+                    v_jacobi = (F[i+1, 0, 0] +  F[i-1, 0, 0]
+                                 + F[i, 1, 0] + F[i,-1,-2] + F[i, 0, 1] +  F[i,-2,-1] )/6
+                    
+                elif B[i,j,k] == 7:
+                    v_jacobi  = ( F[i+1, 0, -1] + F[i, 1, -1] + F[i,-1,1] + F[i, 0, -2] +  F[i,-2,0] +  F[i-1, 0,-1])/6
+                    
+                elif B[i,j,k] == 8:
+                    v_jacobi = (F[i+1, -1, 0] +  F[i, -2, 0] + F[i,0,-2] + F[i, -1, 1] +  F[i, 1,-1] +  F[i-1, -1, 0])/6
+                    
+                elif B[i,j,k] == 9:
+                    v_jacobi = (F[i+1, -1, -1] + F[i, -2, -1] + F[i,0,1] + F[i, -1, -2] +  F[i,1,0] +  F[i-1, -1, -1])/6
+                
+                """   
+
+                elif B[i,j,k] == 6: # j=0 k=0
+                    v_jacobi = (F[i+1, 0, 0] + F[i-1, 0, 0] + 
+                                2 * F[i, 1, 0] + 2 * F[i, 0, 1])/6
+                                  #F[i,-1,-2] +  +  F[i,-2,-1] +  )/6
+                    
+                elif B[i,j,k] == 7: # j=0 k=-1
+                    v_jacobi = ( F[i+1, 0, -1] +  F[i-1, 0, -1]
+                                +  2 * F[i, 0, -2] + 2 * F[i, 1, -1])/6
+                                #  + F[i,-1,1] + +  F[i,-2,0])/6
+                    
+                elif B[i,j,k] == 8: # j=-1 k=0
+                    v_jacobi = (F[i+1, -1, 0] + F[i-1, -1, 0]
+                                + 2 * F[i, -2, 0] + 2 * F[i, -1, 1])/6
+                                   #+ F[i,0,-2] +  +  F[i, 1,-1] +  )/6
+                    
+                elif B[i,j,k] == 9: # j=-1 k=-1
+                    v_jacobi = (F[i+1, -1, -1] +  F[i-1, -1, -1]  +
+                                2 * F[i, -2, -1] + 2 * F[i, -1, -2])/6
+                                #+ F[i,0,1] +   F[i,1,0])/6
+                """
+                # Mise à jour SOR
+                new_value = (
+                    old_value +
+                    omega * (v_jacobi - old_value)
+                )
+
+                F[i, j, k] = new_value
+
+                # Variation maximale
+                delta = abs(new_value - old_value)
+
+                if delta > delta_max:
+                    delta_max = delta
+
+    return F, delta_max
+
+
+
+
+
 
 
 
@@ -115,6 +221,8 @@ def fdm_drift_dielec(F1, B, D):
                 elif B[i,j,k] == 9:
                     F2[i,j,k] = (D[i+1, -1, -1] * F1[i+1, -1, -1] + D[i, -2, -1] * F1[i, -2, -1] + D[i,0,1] * F1[i,0,1] + D[i,-1,-2] * F1[i, -1, -2] + D[i,1,0] * F1[i,1,0] + D[i-1, -1, -1] * F1[i-1, -1, -1])/(D[i+1, -1, -1] + D[i, -2, -1] + D[i,0,1] + D[i, -1, -2] + D[i,1,0] + D[i-1, -1, -1])
     return  F2
+
+
 
 
 @nb.njit(boundscheck=True)
@@ -283,7 +391,7 @@ def fdm_weighting_2D_SOR(F, B, omega):
 
 
             old_value = F[i, j]
-#               Calcul du résidu avant mise à jour
+            # Calcul du résidu avant mise à jour
             residual = (
                 F[i+1, j] +
                 F[i-1, j] +

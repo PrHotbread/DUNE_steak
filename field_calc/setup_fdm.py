@@ -65,38 +65,19 @@ def solve_fdm(field, boundary, dielectric, config: FDMConfig):
     return field
 
 
-def solve_fdm_SOR(field, boundary, config, omega=1.1):
-    residual_history = []
+def solve_fdm_SOR(field, boundary, dielectric, config, omega=1.94):
     config.delta = np.inf
-    residual_max = np.inf
     
     while config.delta > config.stopping_criterion:
-        print(f"iteration No = {config.n_iter}, delta = {config.delta}, residue = {residual_max}")
-        field, config.delta, residual_max = config.fdm_func(
+        print(f"iteration No = {config.n_iter}, delta = {config.delta}")#, residue = {residual_max}")
+        field, config.delta = config.fdm_func(
             field,
             boundary,
+            dielectric,
             omega
         )
 
         config.n_iter += 1
-
-
-        residual_history.append(residual_max)
-        """
-        if config.n_iter % 100 == 0:
-            print(
-                f"Iteration = {config.n_iter}, "
-                f"delta = {config.delta:.3e}"
-            )
-        """
-    
-    import matplotlib.pyplot as plt
-
-    plt.semilogy(residual_history)
-    plt.xlabel("Iteration")
-    plt.ylabel("Maximum residual")
-    plt.grid()
-    plt.show()
     return field
 
 @nb.njit
@@ -188,7 +169,7 @@ def fdm_weighting_2D_SOR_2(F, B, omega):
 
     return F, delta_max
 
-
+"""
 def solve_fdm_SOR(field, boundary, config, omega=1.1):
 
     residual_max = np.inf
@@ -252,3 +233,4 @@ def solve_fdm_SOR(field, boundary, config, omega=1.1):
     plt.show()
     return field
 
+"""

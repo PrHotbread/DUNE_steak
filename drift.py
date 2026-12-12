@@ -61,14 +61,22 @@ def main():
     # -------------------------------
 
     cfg_fdm = setup_fdm.FDMConfig(
-        fdm_func=fdm.fdm_drift_dielec,
+        fdm_func=fdm.fdm_drift,
+        stopping_criterion=np.float32(args.conv),
+        delta = np.float64(500.),
+        n_iter = np.int64(0)
+    )
+    cfg_fdm_SOR = setup_fdm.FDMConfig(
+        fdm_func=fdm.fdm_drift_SOR,
         stopping_criterion=np.float32(args.conv),
         delta = np.float64(500.),
         n_iter = np.int64(0)
     )
 
-    drift_potential = setup_fdm.solve_fdm(drift_potential, boundary, diel, cfg_fdm)
-    pcb.plot_2d_field_nodes(drift_potential[g['idx_ind1']], "Drift Potential at Induction 1 Plane with Nodes")
+    tstart = time.time()
+    drift_potential = setup_fdm.solve_fdm_SOR(drift_potential, boundary, diel, cfg_fdm_SOR)
+    #drift_potential = setup_fdm.solve_fdm(drift_potential, boundary, diel, cfg_fdm)
+    tstop = time.time()
     # Reshape field to match geometry
     shaper = build_geom.FieldShaper(g['n_strip'])
     drift_potential = shaper.extend_volume(drift_potential, axis = 1)
@@ -77,8 +85,10 @@ def main():
     # Compute electric field components
     setup_electric_field = build_field.ElectricField(g['hx'], g['hyz'])
     E = setup_electric_field.compute_field(drift_potential, "drift")
-
-    return drift_potential, E
+    pcb.plot_2d_field(drift_potential[g['idx_ind1']], "Drift Potential at Induction 1 Plane with Nodes")
+    
+    runtime = tstop - tstart
+    return drift_potential, E, runtime
 
 # -------------------------------
 # Main execution
@@ -97,14 +107,14 @@ print("Lz:", g['Lz'])
 print("Holes shifted setup:", g['shift'])
 print("Convergence criterion:", args.conv)
 
-tstart = time.time()
-drift_potential, electric_field = main()
-tstop = time.time()
-runtime = tstop - tstart
+drift_potential, electric_field, runtime = main()
+
+
 # Save results
 f_io = filesIO.FieldIO(params['paths']['base'])
 f_io.save_field(drift_potential, electric_field[0], electric_field[1], electric_field[2], 
                 namefile = args.namefile, type_field="drift")
 
 f_io.save_parameters(g, p, args, runtime)
-print("Field calculation took %.2f s for convergence criterion: %s V" % ((tstop - tstart), args.conv)) 
+
+print("Field calculation took %.2f s for convergence criterion: %s V" % (runtime, args.conv)) 
